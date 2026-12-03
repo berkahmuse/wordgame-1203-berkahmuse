@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Category Countdown</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Verdana,Geneva,sans-serif;background:linear-gradient(160deg,#0f2a43,#14532d 70%,#166534);color:#ecfdf5;min-height:100vh}
+  #wrap{max-width:980px;margin:0 auto;padding:26px 22px}
+  h1{margin:0;font-size:42px;letter-spacing:1px;color:#fde68a}
+  .sub{color:#bbf7d0;margin:6px 0 18px;font-size:16px}
+  #panel{background:rgba(6,30,20,.55);border:2px solid rgba(253,230,138,.5);border-radius:18px;padding:22px}
+  #prompt{font-size:30px;text-align:center;margin:4px 0 2px}
+  #prompt b{color:#fde68a}
+  #letter{display:inline-block;background:#f59e0b;color:#1c1005;border-radius:10px;padding:2px 16px;font-size:34px}
+  #hud{display:flex;justify-content:space-between;font-size:18px;margin:14px 2px}
+  #hud b{color:#fde68a;font-size:24px}
+  #timerbar{height:14px;background:rgba(255,255,255,.18);border-radius:8px;overflow:hidden;margin-bottom:16px}
+  #timerfill{height:100%;width:100%;background:linear-gradient(90deg,#34d399,#fde68a,#f87171)}
+  #row{display:flex;gap:10px}
+  #input{flex:1;font-size:26px;padding:13px 16px;border-radius:12px;border:3px solid #34d399;background:#052e1b;color:#ecfdf5;text-transform:uppercase;outline:none}
+  button{font-size:19px;font-weight:bold;padding:13px 22px;border-radius:12px;border:0;background:#f59e0b;color:#1c1005;cursor:pointer}
+  button:hover{background:#fbbf24}
+  #msg{min-height:28px;text-align:center;font-size:19px;margin:12px 0 4px;color:#fde68a}
+  #found{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{background:#065f46;border:1px solid #34d399;border-radius:999px;padding:6px 14px;font-size:16px;text-transform:uppercase}
+  #how{margin-top:18px;background:rgba(6,30,20,.45);border-radius:14px;padding:16px 20px;line-height:1.6;font-size:15px;color:#d1fae5}
+  #how b{color:#fde68a}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>CATEGORY COUNTDOWN</h1>
+  <p class="sub">Name things in the category that start with the letter. Fast answers build your combo &mdash; sixty seconds on the clock.</p>
+  <div id="panel">
+    <div id="prompt">Name an <b id="cat">ANIMAL</b> starting with <span id="letter">B</span></div>
+    <div id="hud">
+      <span>Score <b id="score">0</b></span>
+      <span>Combo <b id="combo">x1</b></span>
+      <span>Round <b id="round">1</b></span>
+      <span>Time <b id="time">60</b></span>
+    </div>
+    <div id="timerbar"><div id="timerfill"></div></div>
+    <div id="row">
+      <input id="input" autocomplete="off" placeholder="TYPE YOUR ANSWER + ENTER">
+      <button id="go">GO</button>
+      <button id="skip">SKIP</button>
+      <button id="restart">RESTART</button>
+    </div>
+    <div id="msg">Press ENTER to start the clock.</div>
+    <div id="found"></div>
+  </div>
+  <div id="how">
+    <b>How to play:</b> each round shows a category and a letter. Type a word from
+    that category starting with that letter, then press ENTER. Correct answers score
+    10 points times your combo; answer within 4 seconds to grow the combo up to x5.
+    A wrong guess or a repeat breaks the combo. SKIP deals a new letter for 3 seconds
+    of clock. When time runs out, your final score and word list stay on screen.
+    Keyboard and mouse both work; sound blips can be muted with M.
+  </div>
+</div>
+<script>
+"use strict";
+// Category Countdown: original word game, embedded category lists, offline.
+const CATEGORIES = {
+  ANIMAL: "ant ape bat bear bee beetle bird bison buffalo butterfly camel cat cheetah chicken cobra cow crab crane crow deer dog dolphin donkey dove duck eagle eel elephant elk emu falcon ferret finch fish flamingo fox frog gazelle giraffe goat gorilla hamster hare hawk hedgehog heron hippo horse hyena iguana jaguar jellyfish kangaroo koala ladybug lamb lemur leopard lion llama lobster lynx macaw mole monkey moose mouse mule octopus ostrich otter owl ox panda panther parrot peacock pelican penguin pig pigeon pony porcupine possum puma python quail rabbit raccoon rat raven rhino robin salmon scorpion seal shark sheep skunk sloth snail snake sparrow spider squid squirrel stork swan tapir tiger toad tortoise toucan trout turkey turtle viper vulture walrus wasp weasel whale wolf wombat yak zebra",
+  FOOD: "apple apricot avocado bacon bagel banana barley basil bean beef beet berry biscuit bread broccoli brownie burger butter cabbage cake candy carrot cashew cauliflower celery cereal cheese cherry chestnut chicken chili chocolate cinnamon clam coconut coffee cookie corn crab cracker cream cucumber cupcake curry custard date donut dumpling egg eggplant fig fish flour garlic ginger grape gravy ham hazelnut honey jam jelly kale kebab kiwi lamb lasagna leek lemon lentil lettuce lime lobster lychee mango maple melon milk mint muffin mushroom mustard noodle nutmeg oat olive omelette onion orange oyster pancake papaya parsley pasta pastry peach peanut pear pecan pepper pickle pie pineapple pizza plum popcorn pork potato pretzel pudding pumpkin radish raisin raspberry rice risotto salad salmon salsa sandwich sardine sausage scone shrimp soup spaghetti spinach squash steak stew strawberry sugar sushi syrup taco tapioca tart tea toast tofu tomato tortilla tuna turkey turnip vanilla vinegar waffle walnut watermelon wheat yogurt zucchini",
+  CITY: "amsterdam athens atlanta austin baghdad bangkok barcelona beijing berlin bogota boston brussels budapest buenos cairo calgary canberra cape caracas casablanca chicago copenhagen dallas delhi denver detroit dhaka dublin durban edinburgh glasgow hanoi havana helsinki houston istanbul jakarta jerusalem johannesburg kabul karachi kathmandu kiev kingston kuala lagos lahore lima lisbon liverpool london losangeles madrid manila marseille melbourne memphis mexico miami milan minneapolis montreal moscow mumbai munich nairobi naples nashville neworleans newyork nice osaka oslo ottawa paris perth philadelphia phoenix portland prague quito rabat reykjavik rio riyadh rome rotterdam sanfrancisco santiago saopaulo seattle seoul shanghai singapore sofia stockholm sydney taipei tallinn tashkent tehran tokyo toronto tunis turin valencia vancouver venice vienna vilnius warsaw wellington winnipeg zurich",
+  JOB: "actor actress architect artist astronaut baker banker barber biologist blacksmith brewer bricklayer butcher carpenter cashier chef chemist cleaner clerk coach cobbler composer cook courier dancer dentist designer detective doctor driver editor electrician engineer farmer firefighter fisherman florist gardener glazier guard hairdresser historian hunter inventor janitor jeweler judge journalist lawyer librarian lifeguard locksmith magician mason mechanic miner musician nanny nurse optician painter pharmacist photographer physician pilot plumber poet policeman postman potter priest principal professor programmer publisher rancher referee reporter sailor salesman scientist sculptor secretary shepherd singer soldier surgeon tailor teacher technician therapist translator tutor veterinarian waiter watchmaker welder writer zoologist",
+  SPORT: "archery athletics badminton baseball basketball biathlon billiards bobsleigh bowling boxing canoeing climbing cricket curling cycling darts diving fencing football golf gymnastics handball hockey judo karate kayaking lacrosse luge marathon pentathlon polo rafting rowing rugby sailing shooting skating skiing snooker soccer softball squash surfing swimming taekwondo tennis triathlon volleyball weightlifting wrestling yachting",
+  INSTRUMENT: "accordion banjo bass bassoon bugle cello clarinet cornet cymbal didgeridoo drum dulcimer fiddle flute glockenspiel guitar harmonica harp harpsichord horn keyboard lute lyre mandolin marimba oboe ocarina organ piano piccolo recorder saxophone sitar tambourine trombone trumpet tuba ukulele viola violin xylophone zither",
+};
+const CAT_NAMES = Object.keys(CATEGORIES);
+const WORDS = {};
+for (const name of CAT_NAMES) WORDS[name] = new Set(CATEGORIES[name].split(" "));
+const params = new URLSearchParams(location.search);
+const shot = params.get("shot");
+let seed = Number(params.get("seed") || 11) >>> 0;
+function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+const el = (id) => document.getElementById(id);
+let score = 0, combo = 1, round = 0, timeLeft = 60, playing = false, over = false;
+let category = "ANIMAL", letter = "B", lastAnswerAt = 0, elapsed = 0;
+const found = [];
+let audio = null, muted = false;
+function beep(freq, dur) {
+  if (muted) return;
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.09, audio.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audio.currentTime + dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(); o.stop(audio.currentTime + dur);
+  } catch (err) { /* audio is optional */ }
+}
+function deal() {
+  round++;
+  category = CAT_NAMES[Math.floor(rand() * CAT_NAMES.length)];
+  const options = [...WORDS[category]].map((w) => w[0].toUpperCase());
+  letter = options[Math.floor(rand() * options.length)];
+  el("cat").textContent = category;
+  el("letter").textContent = letter;
+  el("round").textContent = round;
+}
+function render() {
+  el("score").textContent = score;
+  el("combo").textContent = "x" + combo;
+  el("time").textContent = Math.max(0, Math.ceil(timeLeft));
+  el("timerfill").style.width = Math.max(0, timeLeft / 60 * 100) + "%";
+  el("found").innerHTML = found.map((w) => '<span class="chip">' + w + "</span>").join("");
+}
+function message(text) { el("msg").textContent = text; }
+function start() {
+  score = 0; combo = 1; round = 0; timeLeft = 60; elapsed = 0;
+  playing = true; over = false; found.length = 0; lastAnswerAt = 0;
+  deal(); render();
+  message("Go! Name a " + category.toLowerCase() + " starting with " + letter + ".");
+  el("input").focus();
+}
+function finish() {
+  playing = false; over = true;
+  message("Time! Final score " + score + " with " + found.length + " words. Press RESTART to play again.");
+  beep(523, 0.4);
+  render();
+}
+function submit() {
+  const raw = el("input").value.trim().toLowerCase().replace(/[^a-z]/g, "");
+  el("input").value = "";
+  if (!playing) { start(); return; }
+  if (!raw) return;
+  if (found.includes(raw)) {
+    combo = 1; message("Already used: " + raw.toUpperCase() + ". Combo broken.");
+    beep(196, 0.18); render(); return;
+  }
+  if (raw[0].toUpperCase() !== letter) {
+    combo = 1; message(raw.toUpperCase() + " does not start with " + letter + ".");
+    beep(196, 0.18); render(); return;
+  }
+  if (!WORDS[category].has(raw)) {
+    combo = 1;
+    message(raw.toUpperCase() + " is not in my " + category.toLowerCase() + " list. Try another.");
+    beep(220, 0.18); render(); return;
+  }
+  const quick = elapsed - lastAnswerAt <= 4;
+  const points = 10 * combo + Math.max(0, raw.length - 4) * 2;
+  score += points;
+  found.push(raw);
+  lastAnswerAt = elapsed;
+  combo = quick ? Math.min(5, combo + 1) : 1;
+  message("+" + points + "  " + raw.toUpperCase() + (quick ? "  (fast! combo grows)" : ""));
+  beep(660 + combo * 60, 0.14);
+  deal(); render();
+}
+el("go").addEventListener("click", submit);
+el("skip").addEventListener("click", () => {
+  if (!playing) { start(); return; }
+  timeLeft = Math.max(0, timeLeft - 3);
+  combo = 1; deal(); render();
+  message("Skipped (-3s). New letter: " + letter + ".");
+});
+el("restart").addEventListener("click", start);
+el("input").addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+addEventListener("keydown", (e) => {
+  if (e.key.toLowerCase() === "m" && document.activeElement !== el("input")) muted = !muted;
+});
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (playing && !shot) {
+    elapsed += dt;
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; finish(); }
+    render();
+  }
+  requestAnimationFrame(frame);
+}
+if (shot === "play" || shot === "combo" || shot === "end") {
+  start();
+  const demo = shot === "end"
+    ? ["bear", "banana", "berlin", "baker", "boxing", "banjo", "camel", "cake", "cairo", "chef", "cricket", "cello"]
+    : ["bear", "beetle", "buffalo", "camel", "cheetah"];
+  for (const w of demo) found.push(w);
+  score = shot === "end" ? 340 : 150;
+  combo = shot === "combo" ? 4 : 2;
+  timeLeft = shot === "end" ? 0 : shot === "combo" ? 38 : 47;
+  category = "ANIMAL"; letter = "D"; round = demo.length + 1;
+  el("cat").textContent = category;
+  el("letter").textContent = letter;
+  el("round").textContent = round;
+  if (shot === "end") { playing = false; over = true; message("Time! Final score 340 with 12 words. Press RESTART to play again."); }
+  else message(shot === "combo" ? "+40  CHEETAH  (fast! combo grows)" : "Go! Name an animal starting with D.");
+  render();
+} else if (shot === "start") {
+  deal(); render();
+  message("Press ENTER to start the clock.");
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
